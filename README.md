@@ -13,7 +13,7 @@ Supports five generations of the format:
 ## Links
 
 * [🏠 home](https://bitplane.net/dev/python/amigainfo)
-* [💬 blog post](https://bitplane.net/log/2026/03/amigainfo)
+  * [💬 blog post](https://bitplane.net/log/2026/03/amigainfo)
 * [📚 pydoc](https://bitplane.net/dev/python/amigainfo/pydoc)
 * [🐍 pypi](https://pypi.org/project/amigainfo)
 * [🐱 github](https://github.com/bitplane/amigainfo)
@@ -48,8 +48,28 @@ open("MyApp.info", "wb").write(save(obj))
 from amigainfo import classic_to_image, WB_1X
 
 img = classic_to_image(obj.classic.normal, palette=WB_1X)
+img = classic_to_image(obj.classic.normal, palette=WB_1X, indexed=True)  # "P" mode
 img = to_image(obj, selected=True)
 ```
+
+Create a classic icon from images:
+
+```python
+from PIL import Image
+from amigainfo import IconType, WB_1X, image_to_classic, new_disk_object, save, set_classic_images
+
+obj = new_disk_object(IconType.TOOL, palette=WB_1X)  # user_data=0: an OS 1.x icon
+normal = image_to_classic(Image.open("normal.png"), WB_1X)
+selected = image_to_classic(Image.open("selected.png"), WB_1X)
+set_classic_images(obj, normal, selected)  # sizes the gadget, sets highlight flags
+obj.default_tool = "SYS:Utilities/MultiView"
+open("MyApp.info", "wb").write(save(obj))
+```
+
+`image_to_classic` treats transparent pixels as colour 0 and requires every
+other pixel to be a palette colour. It raises `PaletteError` otherwise, or
+snaps to the nearest colour with `force=True`. An indexed image whose palette
+starts with the Workbench palette has its indices used directly.
 
 ## CLI
 
@@ -88,6 +108,45 @@ amigainfo -o icon.png --format png icon.info
 # Override the palette for classic icons
 amigainfo -o icon.png --format classic --palette wb1x icon.info
 ```
+
+Classic icons are written as indexed PNGs with the Workbench palette and
+colour 0 transparent, so a paint program keeps the palette and the image can
+go straight back into an icon.
+
+Create a classic icon from an image (any input that isn't a `.info`):
+
+```bash
+amigainfo -o MyApp.info --palette wb1x --type tool \
+    --default-tool SYS:Utilities/MultiView --tooltype DONOTWAIT --stack 8192 \
+    normal.png --selected-image selected.png
+```
+
+Every pixel must be a colour from the palette (or transparent, for colour 0).
+Otherwise it fails and reports where; `--force` snaps to the nearest colour.
+`--palette` also sets the icon's OS version: `wb1x` makes an OS 1.x icon,
+`wb2x` (the default) an OS 2.x+ one.
+
+Edit an existing icon. `-o` can be the input file to edit it in place:
+
+```bash
+# Replace the classic images, keeping everything else
+amigainfo -o MyApp.info --image edited.png --selected-image edited_sel.png MyApp.info
+
+# Drop the selected image; Workbench inverts the colours instead
+amigainfo -o MyApp.info --no-selected-image MyApp.info
+
+# Metadata
+amigainfo -o MyApp.info --type project --default-tool SYS:C/Ed --stack 16384 MyApp.info
+amigainfo -o MyApp.info --default-tool "" MyApp.info   # remove it
+
+# ToolTypes: --tooltype replaces an entry with the same KEY= or appends
+amigainfo -o MyApp.info --tooltype PUBSCREEN=Workbench --remove-tooltype DONOTWAIT MyApp.info
+amigainfo -o MyApp.info --clear-tooltypes --tooltype CX_PRIORITY=0 MyApp.info
+```
+
+NewIcon image data in the ToolTypes is kept through ToolType edits. If the
+icon also has NewIcon, GlowIcon, ARGB or PNG images, Workbench shows those
+instead of the classic one; `--strip-newer` removes them.
 
 ## Pillow plugin
 

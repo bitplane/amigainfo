@@ -116,6 +116,7 @@ def newicon_to_image(img: NewIconImage) -> Image.Image:
 def classic_to_image(
     img: ClassicImage,
     palette: tuple[tuple[int, int, int], ...] | None = None,
+    indexed: bool = False,
 ) -> Image.Image:
     """Render a classic planar image to a Pillow RGBA Image.
 
@@ -124,6 +125,10 @@ def classic_to_image(
     Args:
         img: A ClassicImage with planar bitmap data.
         palette: Color palette to use. Defaults to the WB 2.x palette.
+        indexed: Return a palette ("P") image holding the raw colour indices
+            instead, with index 0 transparent. Paint programs keep the
+            Workbench palette, and :func:`amigainfo.encode.image_to_classic`
+            reads it back exactly.
     """
     if palette is None:
         palette = DEFAULT
@@ -134,7 +139,8 @@ def classic_to_image(
     words_per_row = (width + 15) // 16
     bytes_per_row = words_per_row * 2
 
-    pixels = bytearray(width * height * 4)
+    indices = bytearray(width * height) if indexed else None
+    pixels = None if indexed else bytearray(width * height * 4)
 
     for y in range(height):
         for x in range(width):
@@ -151,6 +157,10 @@ def classic_to_image(
                 elif header.plane_on_off & (1 << plane_num):
                     color_index |= 1 << plane_num
 
+            if indexed:
+                indices[y * width + x] = color_index
+                continue
+
             offset = (y * width + x) * 4
 
             if color_index == 0:
@@ -163,5 +173,14 @@ def classic_to_image(
                 pixels[offset + 3] = 255
             else:
                 pixels[offset : offset + 4] = b"\x00\x00\x00\xff"
+
+    if indexed:
+        out = Image.frombytes("P", (width, height), bytes(indices))
+        # Pad to the full depth so out-of-palette indices render black, as in RGBA.
+        flat = [c for rgb in palette for c in rgb]
+        flat += [0] * (3 * (1 << max(header.depth, 1)) - len(flat))
+        out.putpalette(flat)
+        out.info["transparency"] = 0
+        return out
 
     return Image.frombytes("RGBA", (width, height), bytes(pixels))

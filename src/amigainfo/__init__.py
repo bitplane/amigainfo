@@ -1,3 +1,11 @@
+from .encode import (
+    PaletteError,
+    edit_tooltypes,
+    image_to_classic,
+    new_disk_object,
+    set_classic_images,
+    strip_newer_images,
+)
 from .enums import GadgetActivation, GadgetFlag, IconType
 from .load import load
 from .save import save
@@ -47,13 +55,19 @@ __all__ = [
     "NewIconImage",
     "NewIconImages",
     "PNGImages",
+    "PaletteError",
     "WB_1X",
     "WB_2X",
     "argb_to_image",
     "classic_to_image",
     "coloricon_to_image",
+    "edit_tooltypes",
+    "image_to_classic",
     "load",
     "save",
+    "set_classic_images",
+    "strip_newer_images",
+    "new_disk_object",
     "newicon_to_image",
     "png_to_image",
     "to_image",
